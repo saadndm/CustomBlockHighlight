@@ -418,6 +418,61 @@ public final class Renderer {
 	}
 
 	public static void mainLoop(LevelRenderContext c) {
+		//? if >1.8.9 && <26.2 {
+		/*if (slot() == Slot.LAST) drawFrame(c.poseStack());
+		if (cracksDeferred) {
+			cracksDeferred = false;
+			mc.renderBuffers().crumblingBufferSource().endBatch();
+		}
+		*///?} else
+		drawFrame(c.poseStack());
+	}
+
+	//? if >1.8.9 && <26.2 {
+	/*public enum Slot { BEFORE_CRACKS, AFTER_CRACKS, LAST }
+
+	private static boolean cracksDeferred;
+
+	private static Slot slot() {
+		HitResult hit = tick();
+		// translucent targets draw last so their own block doesn't wash out the fill
+		if (hit == null || shaderPackInUse() || isTranslucentTarget(hit)) return Slot.LAST;
+		return getActiveInstance().fillOverCracks ? Slot.AFTER_CRACKS : Slot.BEFORE_CRACKS;
+	}
+
+	public static void drawAt(Slot slot) {
+		if (slot() == slot) drawFrame(new PoseStack());
+	}
+
+	public static boolean deferCracks() {
+		HitResult hit = tick();
+		// skip vanilla's crack flush for translucent targets, mainLoop flushes after the fill so the cracks stay on top
+		cracksDeferred = hit != null && !getActiveInstance().fillOverCracks && !shaderPackInUse() && isTranslucentTarget(hit);
+		return cracksDeferred;
+	}
+
+	private static boolean shaderPackInUse() {
+		//? if >=1.21.5 {
+		return IrisCompat.isShaderPackInUse();
+		//?} else
+		//return false;
+	}
+	*///?}
+
+	//? if >1.8.9 {
+	private static boolean isTranslucentTarget(HitResult hit) {
+		if (!(hit instanceof BlockHitResult block) || hit.getType() == HitResult.Type.MISS) return false;
+		var state = mc.level.getBlockState(block.getBlockPos());
+		//? if >=26.1 {
+		return mc.getModelManager().getBlockStateModelSet().get(state).hasMaterialFlag(1);
+		//?} elif >=1.21.2 {
+		/*return net.minecraft.client.renderer.ItemBlockRenderTypes.getChunkRenderType(state).sortOnUpload();
+		*///?} else
+		//return net.minecraft.client.renderer.ItemBlockRenderTypes.getChunkRenderType(state) == net.minecraft.client.renderer.RenderType.translucent();
+	}
+	//?}
+
+	private static void drawFrame(PoseStack stack) {
 		//? if >=1.21.5
 		if (IrisCompat.isRenderingShadowPass()) return;
 		//? if >=26.2 {
@@ -437,7 +492,7 @@ public final class Renderer {
 			if (ox != legacyOrigin.x || oy != legacyOrigin.y || oz != legacyOrigin.z) legacyOrigin = new Vec3(ox, oy, oz);
 			legacyBuffer.beginFrame();
 			*///?}
-			draw(c.poseStack(), Target.isCrystalObstructed(evilHitResult));
+			draw(stack, Target.isCrystalObstructed(evilHitResult));
 			//? if =1.8.9 {
 			/*get().push("flush");
 			legacyBuffer.drawFrame(ox - cam.x, oy - cam.y, oz - cam.z, true);
@@ -466,12 +521,8 @@ public final class Renderer {
 		if (evilHitResult == null) return;
 		boolean translucentTarget = isTranslucentTarget(evilHitResult);
 		featureObstructed = Target.isCrystalObstructed(evilHitResult);
-		c.submitNodeCollector().submitCustom(IrisCompat.isShaderPackInUse() ? SubmitRenderPhases.TRANSLUCENT_CUSTOM_GEOMETRY : translucentTarget ? SubmitRenderPhases.AFTER_TERRAIN : SubmitRenderPhases.SHAPE_OUTLINES, CBHFeatureRenderer.WORLD);
-	}
-
-	private static boolean isTranslucentTarget(HitResult hit) {
-		return hit instanceof BlockHitResult block && hit.getType() != HitResult.Type.MISS
-				&& mc.getModelManager().getBlockStateModelSet().get(mc.level.getBlockState(block.getBlockPos())).hasMaterialFlag(1);
+		c.submitNodeCollector().submitCustom(IrisCompat.isShaderPackInUse() ? SubmitRenderPhases.TRANSLUCENT_CUSTOM_GEOMETRY : translucentTarget ? SubmitRenderPhases.AFTER_TERRAIN
+				: getActiveInstance().fillOverCracks ? SubmitRenderPhases.WATER_MASK : SubmitRenderPhases.SHAPE_OUTLINES, CBHFeatureRenderer.WORLD);
 	}
 
 	public static void drawWorld(Function<RenderType, VertexConsumer> sink) {
