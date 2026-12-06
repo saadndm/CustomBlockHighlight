@@ -475,13 +475,12 @@ public final class Renderer {
 	private static void drawFrame(PoseStack stack) {
 		//? if >=1.21.5
 		if (IrisCompat.isRenderingShadowPass()) return;
-		//? if >=26.2 {
-		if (featureFrame) {
-			featureFrame = false;
-			return;
-		}
-		//?}
 		HitResult evilHitResult = tick();
+		//? if >=26.2 {
+		// already drawn through the feature renderer, queued outlines still draw here
+		if (featureFrame) evilHitResult = null;
+		featureFrame = false;
+		//?}
 		get().push(PROFILED);
 		//? if >=26.3
 		drawQueuedShapeOutlines();
@@ -508,19 +507,30 @@ public final class Renderer {
 	}
 
 	//? if >=26.2 {
+	//? if >=26.3
+	public static final int OIT_ORDER = 1000;
 	private static boolean featureFrame;
 	private static boolean featureObstructed;
 	private static final PoseStack featurePoseStack = new PoseStack();
 
 	public static void collectSubmits(LevelRenderContext c) {
 		if (IrisCompat.isRenderingShadowPass()) return;
-		//? if >=26.3
-		if (mc.gameRenderer.useImprovedTransparency()) return;
-		featureFrame = true;
 		HitResult evilHitResult = tick();
 		if (evilHitResult == null) return;
 		boolean translucentTarget = isTranslucentTarget(evilHitResult);
+		//? if >=26.3 {
+		// oit draws every translucent phase into its own buffers, so the highlight goes last in the solid pass instead, translucent targets still draw after the frame
+		boolean oit = mc.gameRenderer.useImprovedTransparency();
+		if (oit && (IrisCompat.isShaderPackInUse() || translucentTarget)) return;
+		//?}
+		featureFrame = true;
 		featureObstructed = Target.isCrystalObstructed(evilHitResult);
+		//? if >=26.3 {
+		if (oit) {
+			c.submitNodeCollector().order(OIT_ORDER).submitCustom(SubmitRenderPhases.SOLID, CBHFeatureRenderer.WORLD);
+			return;
+		}
+		//?}
 		c.submitNodeCollector().submitCustom(IrisCompat.isShaderPackInUse() ? SubmitRenderPhases.TRANSLUCENT_CUSTOM_GEOMETRY : translucentTarget ? SubmitRenderPhases.AFTER_TERRAIN
 				: getActiveInstance().fillOverCracks ? SubmitRenderPhases.WATER_MASK : SubmitRenderPhases.SHAPE_OUTLINES, CBHFeatureRenderer.WORLD);
 	}
